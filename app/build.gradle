@@ -1,0 +1,89 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Release signing. The properties file (storeFile, storePassword, keyAlias, keyPassword; storeFile is relative to
+// the properties file) is looked up in this order: env MM_SIGNING_PROPERTIES, -PmmSigningProperties, ./signing.properties.
+def signingPath = providers.environmentVariable('MM_SIGNING_PROPERTIES').orNull ?:
+        providers.gradleProperty('mmSigningProperties').orNull
+def signingFile = signingPath ? file(signingPath) : rootProject.file('signing.properties')
+def signing = null
+if (signingFile.isFile()) {
+    def p = new Properties()
+    signingFile.withInputStream { p.load(it) }
+    def missing = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].findAll { !p.getProperty(it) }
+    if (missing) throw new GradleException("Signing properties are missing: ${missing.join(', ')}")
+    def store = new File(p.getProperty('storeFile'))
+    if (!store.isAbsolute()) store = new File(signingFile.absoluteFile.parentFile, p.getProperty('storeFile'))
+    if (!store.isFile()) throw new GradleException('The keystore named in the signing properties does not exist.')
+    signing = [store: store, props: p]
+    logger.lifecycle('Release signing: using the configured release key.')
+} else if (signingPath) {
+    throw new GradleException('MM_SIGNING_PROPERTIES / mmSigningProperties points to a file that does not exist.')
+} else {
+    logger.lifecycle('Release signing: no signing.properties found. The release APK will be signed with the DEBUG key and must not be published.')
+}
+
+android {
+    namespace 'com.veigapunk.marginmustard'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId 'com.veigapunk.marginmustard'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        if (signing) {
+            release {
+                storeFile signing.store
+                storePassword signing.props.getProperty('storePassword')
+                keyAlias signing.props.getProperty('keyAlias')
+                keyPassword signing.props.getProperty('keyPassword')
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            debuggable false
+            // R8 is on: the shell is tiny, but shrinking drops unused resources and dead branches, and the one
+            // reflective surface (the JavaScript bridge) is covered by an explicit keep rule.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signing ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+        textReport true
+    }
+
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+
+    packaging {
+        resources.excludes += ['META-INF/*.version', 'kotlin/**', 'DebugProbesKt.bin']
+    }
+}

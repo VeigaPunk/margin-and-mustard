@@ -1,0 +1,22 @@
+# Build output
+.gradle/
+build/
+app/build/
+dist/
+*.apk
+*.aab
+*.idsig
+
+# Local configuration and anything secret
+local.properties
+signing.properties
+*.jks
+*.keystore
+*.p12
+
+# Tools
+.idea/
+*.iml
+.kotlin/
+.DS_Store
+node_modules/
