@@ -1,4 +1,4 @@
-// Browser smoke test: every tab, every sheet, four viewports, no console errors, no overflow, screenshots.
+// Browser smoke test: every tab, every sheet, four viewports, no console errors, no overflow, screenshots in build/screenshots.
 //   node tools/smoke.mjs            (set PLAYWRIGHT to a playwright package path if it is not resolvable)
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const found = [process.env.PLAYWRIGHT, '/opt/node-tools/node_modules/playwright'].find((p) => p && existsSync(p)) || 'playwright';
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync('/opt/pw-browsers')) process.env.PLAYWRIGHT_BROWSERS_PATH = '/opt/pw-browsers';
 const { chromium } = require(found);
-const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../docs/screenshots');
+const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../build/screenshots'); // ignored; docs/screenshots is curated by hand
 mkdirSync(OUT, { recursive: true });
 
 const VIEWS = [

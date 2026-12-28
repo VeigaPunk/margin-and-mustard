@@ -293,11 +293,12 @@ let awardClock = 0;
 let drawAt = 0;
 let sceneT = 0;
 
+// Measuring the canvas forces layout, so it is only done when its box may have changed.
+let measure = true;
 function frameScene(dt, force) {
   if (!G.S || !ui.r) return;
-  sizeCanvas(ui.canvas);
+  if (force || measure || !ui.canvas.width) { sizeCanvas(ui.canvas); measure = false; }
   drawScene(ui.canvas, G.tab, G.S, ui.r, sceneT, dt, G.still());
-  void force;
 }
 
 function frame(now) {
@@ -376,6 +377,8 @@ if (media.addEventListener) media.addEventListener('change', () => G.applySettin
 initModals($('modals'), () => { document.body.classList.toggle('sheeted', modalOpen()); holdToasts(modalOpen()); $('app').inert = modalOpen(); $('title').inert = modalOpen(); setTimeout(pinUp, 350); });
 initToasts($('toasts'));
 buildApp();
+if (window.ResizeObserver) new ResizeObserver(() => { measure = true; }).observe(ui.canvas);
+else setInterval(() => { measure = true; }, 1000);
 G.applySettings();
 G.saved = store.loadRun();
 renderTitle(G, $('title'));

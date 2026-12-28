@@ -1,10 +1,15 @@
 name: Release
 
-# Pushing a tag such as v1.0.0 publishes release/margin-and-mustard-1.0.0.apk as a GitHub release.
-# The APK is built and signed offline with the release key, which never enters the repository or CI.
+# Publishes the signed APK kept in release/ as a GitHub release.
+#
+# The APK is built and signed offline with the release key, which never enters the repository or CI. This
+# workflow only attaches that file to a release, using the repository's own token. It runs when a version tag
+# is pushed, when the repository is made public, or by hand, and it is safe to run more than once.
 on:
+  public:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,15 +24,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$(tr -d '[:space:]' < release/VERSION)"; fi
+          TAG="v${VERSION}"
           APK="release/margin-and-mustard-${VERSION}.apk"
           NOTES="release/NOTES-${VERSION}.md"
           test -f "$APK"
           test -f "$NOTES"
           (cd release && sha256sum "margin-and-mustard-${VERSION}.apk" > "margin-and-mustard-${VERSION}.apk.sha256")
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$APK" "${APK}.sha256" --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "${APK}.sha256" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$APK" "${APK}.sha256" \
-              --title "Margin & Mustard ${VERSION}" --notes-file "$NOTES" --verify-tag
+            gh release create "$TAG" "$APK" "${APK}.sha256" \
+              --title "Margin & Mustard ${VERSION}" --notes-file "$NOTES" --target "$GITHUB_SHA" --latest
           fi

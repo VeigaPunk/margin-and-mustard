@@ -9,8 +9,14 @@ a second ledger, which you are shown at the end.
 
 | | | | |
 |---|---|---|---|
-| ![Title](docs/screenshots/phone-412-01-title.jpg) | ![The Land](docs/screenshots/phone-412-07-tab0.jpg) | ![The Factory](docs/screenshots/phone-412-07-tab1.jpg) | ![The Counter](docs/screenshots/phone-412-07-tab2.jpg) |
-| ![The Boardroom](docs/screenshots/phone-412-07-tab3.jpg) | ![A dilemma](docs/screenshots/phone-412-12-dilemma.jpg) | ![Quarterly review](docs/screenshots/phone-412-14-review.jpg) | ![The second ledger](docs/screenshots/phone-412-18-second-ledger.jpg) |
+| ![Title](docs/screenshots/title.jpg) | ![The Land](docs/screenshots/land.jpg) | ![The Factory](docs/screenshots/factory.jpg) | ![The Counter](docs/screenshots/counter.jpg) |
+| ![The Boardroom](docs/screenshots/boardroom.jpg) | ![A dilemma](docs/screenshots/dilemma.jpg) | ![Quarterly review](docs/screenshots/review.jpg) | ![The second ledger](docs/screenshots/second-ledger.jpg) |
+
+## Download
+
+Get the signed APK from the [latest release](../../releases/latest), or directly from
+[`release/`](release/) in this repository, and open it on your phone. Android will ask you to allow installs from
+your browser or file manager the first time.
 
 ## What is in it
 
@@ -59,12 +65,18 @@ MM_SIGNING_PROPERTIES=/safe/place/signing.properties ./gradlew assembleRelease
 
 With none of these, the build says so and signs with the local debug key. Do not publish that APK.
 
+### Releasing
+
+Releases are signed offline. Copy the signed APK to `release/margin-and-mustard-<version>.apk`, write
+`release/NOTES-<version>.md`, set `release/VERSION`, and push. The `Release` workflow attaches the file to a GitHub
+release when a `v<version>` tag is pushed, when the repository is made public, or when it is run by hand.
+
 ## Test
 
 ```sh
 npm test                       # simulation, save files and balance; plain Node 22, no packages to install
 node tools/balance.mjs 12      # how the scripted players fare under each charter
-node tools/smoke.mjs           # every screen in Chromium at five viewports; rewrites docs/screenshots
+node tools/smoke.mjs           # every screen in Chromium at five viewports; screenshots go to build/screenshots
 node tools/apk-check.mjs path/to.apk   # plays the web layer extracted from a built APK
 node tools/serve.mjs 8080      # play in a desktop browser; add ?debug=1 for window.__mm
 ```
@@ -75,14 +87,14 @@ if it is not resolvable from here.
 ## Layout
 
 ```
-app/src/main/java/…/        The Android shell: MainActivity, AssetServer (https origin), Bridge (haptics, exit)
+app/src/main/java/…/        The Android shell: MainActivity, AssetServer (https origin), Bridge (haptics, save mirror, exit)
 app/src/main/assets/www/    The game
   js/sim/                   Pure simulation: no DOM, seeded generator, state in and state out
   js/data/                  Balance numbers, orders, policies, resolutions, dilemmas, endings, copy
   js/render/                Canvas scenes and line icons
   js/ui/                    Head-up display, division pages, sheets, toasts
   js/audio.js               Generative score and effects
-  js/persistence.js         Versioned saves, records and settings
+  js/persistence.js         Versioned saves, records and settings, mirrored to app storage by the shell
 tests/                      node --test suites
 tools/                      Bots, balance table, static server, browser checks, launcher icon export
 ```
