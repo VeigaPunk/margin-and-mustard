@@ -20,3 +20,6 @@ signing.properties
 .kotlin/
 .DS_Store
 node_modules/
+
+# The signed release APK is published from release/ by the Release workflow
+!release/*.apk

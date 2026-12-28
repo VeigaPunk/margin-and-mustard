@@ -15,6 +15,7 @@ export class AudioEngine {
     this.music = 0.5;
     this.sfx = 0.7;
     this.muted = false;
+    this.yielding = false; // another app is playing: effects only
     this.tension = 0; // 0..1, set by the game
     this.playing = false;
     this.wantRun = true;
@@ -78,8 +79,14 @@ export class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const set = (p, v) => (now ? p.setValueAtTime(v, t) : p.setTargetAtTime(v, t, 0.08));
-    set(this.musicBus.gain, this.muted ? 0 : this.music * this.music * 0.9);
+    set(this.musicBus.gain, this.muted || this.yielding ? 0 : this.music * this.music * 0.9);
     set(this.sfxBus.gain, this.muted ? 0 : this.sfx * this.sfx * 1.1);
+  }
+
+  // Stand aside for (or come back from) somebody else's music.
+  yieldMusic(on) {
+    this.yielding = !!on;
+    this.applyVolumes(false);
   }
 
   configure({ music, sfx, muted }) {
@@ -151,7 +158,7 @@ export class AudioEngine {
     if (this.nextAt < c.currentTime) this.nextAt = c.currentTime + 0.05;
     this.tone.frequency.setTargetAtTime(this.playing ? 2600 - this.tension * 1500 : 1500, c.currentTime, 0.8);
     while (this.nextAt < c.currentTime + 0.25) {
-      if (this.music > 0 && !this.muted) this.beat(this.nextAt);
+      if (this.music > 0 && !this.muted && !this.yielding) this.beat(this.nextAt);
       const bpm = 82 + this.tension * 14;
       const swing = this.step % 2 === 0 ? 1.16 : 0.84;
       this.nextAt += (60 / bpm / 2) * swing;

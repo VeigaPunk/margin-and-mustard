@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -40,6 +41,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         goEdgeToEdge();
+        setVolumeControlStream(AudioManager.STREAM_MUSIC); // the volume keys always mean the game
 
         root = new FrameLayout(this);
         root.setBackgroundColor(getColor(R.color.ink)); // shows behind the bars and the cutout
@@ -234,6 +236,7 @@ public final class MainActivity extends Activity {
             js(PAUSE_JS);
             web.onPause();
         }
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onPause();
     }
 

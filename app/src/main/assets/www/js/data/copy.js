@@ -42,8 +42,8 @@ export const GUIDE = [
 
 export const DIVISION_NOTES = [
   ['A productive landscape. According to the landscape division.', 'The soil has been consulted and is tired.', 'Your herd is almost empty.', 'The field is standing room only.', 'Feed is running out.'],
-  ['What goes in eventually comes out in the press.', 'Health warning: book a vet before disease reaches 70.', 'Stock is running low.', 'The line is waiting for cattle.', 'Patties are spoiling in storage.'],
-  ['Every smile is included in the wage agreement.', 'Low morale is slowing the service line.'],
+  ['What goes in eventually comes out in the press.', 'Health warning: book a vet before disease reaches 70.', 'The line is flat out and the counter still wants more. Another production line would help.', 'The line is waiting for cattle. More pasture breeds them faster; buying some is quicker.', 'Patties are spoiling in storage.'],
+  ['Every smile is included in the wage agreement.', 'Low morale is slowing the service line.', 'The queue is out of the door. A bigger kitchen, or happier staff, would serve it.', 'The counter is waiting for customers. Promotion and a brand bring them in.', 'Customers are leaving hungry. The Factory is not sending enough.'],
   ['The board appreciates your commitment to appreciation.', 'A memo exists. One day it may leave this room.', 'The board has stopped blinking.', 'Reporters are in the lobby. They have brought folding chairs.'],
 ];
 

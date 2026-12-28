@@ -230,6 +230,7 @@ export function settingsSheet(G) {
       s[key] = Number(e.target.value);
       out.textContent = `${Math.round(s[key] * 100)}%`;
       if (s.muted) { s.muted = false; mute.setAttribute('aria-checked', 'false'); }
+      if (key === 'music') G.musicTouched();
       G.applySettings();
     }, onchange: () => { if (key === 'sfx') G.sound('buy'); } });
     return h('label', { class: 'setting' }, h('span', { class: 'slabel' }, label, out), input);

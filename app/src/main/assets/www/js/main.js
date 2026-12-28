@@ -7,12 +7,12 @@ import { mods, rates, attention } from './sim/model.js';
 import { result } from './sim/score.js';
 import { drawScene, sizeCanvas, resetScenes } from './render/scenes.js';
 import { AudioEngine } from './audio.js';
-import { haptic, exitApp } from './bridge.js';
+import { haptic, exitApp, keepAwake, otherAudioPlaying } from './bridge.js';
 import * as store from './persistence.js';
 import { h, put, flag, attr, cash } from './ui/dom.js';
 import { icon } from './render/icons.js';
 import { initModals, modalOpen, modalBack, closeAll, topModal } from './ui/modals.js';
-import { initToasts, toast, floater } from './ui/toast.js';
+import { initToasts, toast, floater, holdToasts } from './ui/toast.js';
 import { buildHud, updateHud } from './ui/hud.js';
 import { buildPanel, updatePanel } from './ui/panel.js';
 import { renderTitle } from './ui/title.js';
@@ -100,6 +100,7 @@ const G = {
     this.S = null;
     this.saved = ended ? null : store.loadRun();
     this.live = false;
+    keepAwake(false);
     $('app').hidden = true;
     $('title').hidden = false;
     renderTitle(this, $('title'));
@@ -127,6 +128,7 @@ const G = {
     this.sound('bad');
     this.buzz('heavy');
   },
+  musicTouched() { audio.yieldMusic(false); },
   applySettings() {
     store.saveSettings(this.settings);
     audio.configure(this.settings);
@@ -306,6 +308,7 @@ function frame(now) {
   if (!S || document.hidden) return;
   const running = S.phase === 'run' && !G.paused && !modalOpen();
   audio.playing = running;
+  keepAwake(running);
   if (running) {
     acc += dt * G.speed;
     const emit = [];
@@ -333,6 +336,7 @@ function frame(now) {
 
 function background() {
   if (G.S) { if (G.S.phase === 'run') G.paused = true; save(); render(); }
+  keepAwake(false);
   audio.suspend();
 }
 function foreground() { last = performance.now(); acc = 0; audio.resume(); }
@@ -350,9 +354,17 @@ window.MarginMustard = { back, pause: background, resume: foreground };
 document.addEventListener('visibilitychange', () => (document.hidden ? background() : foreground()));
 window.addEventListener('pagehide', () => save());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-document.addEventListener('pointerdown', () => audio.unlock(), { capture: true, passive: true });
-document.addEventListener('keydown', (e) => {
+// The first touch starts the sound. If the player already has music or a podcast on, the score stays out of its way.
+function wake() {
+  if (!audio.ctx && otherAudioPlaying()) {
+    audio.yieldMusic(true);
+    setTimeout(() => toast('Your own music is playing, so ours is staying off. Sound effects remain.', 'news', 4200), 600);
+  }
   audio.unlock();
+}
+document.addEventListener('pointerdown', wake, { capture: true, passive: true });
+document.addEventListener('keydown', (e) => {
+  wake();
   if (e.key === 'Escape') { e.preventDefault(); back(); return; }
   if (!G.S || modalOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^[1-4]$/.test(e.key)) G.setTab(Number(e.key) - 1);
@@ -361,7 +373,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('resize', () => frameScene(0, true));
 if (media.addEventListener) media.addEventListener('change', () => G.applySettings());
 
-initModals($('modals'), () => { document.body.classList.toggle('sheeted', modalOpen()); $('app').inert = modalOpen(); $('title').inert = modalOpen(); setTimeout(pinUp, 350); });
+initModals($('modals'), () => { document.body.classList.toggle('sheeted', modalOpen()); holdToasts(modalOpen()); $('app').inert = modalOpen(); $('title').inert = modalOpen(); setTimeout(pinUp, 350); });
 initToasts($('toasts'));
 buildApp();
 G.applySettings();

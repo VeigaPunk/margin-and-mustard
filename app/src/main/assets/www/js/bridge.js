@@ -26,3 +26,51 @@ export function appVersion() {
   } catch (e) { /* fall through */ }
   return '1.0.0 (browser)';
 }
+
+// ---- Records: the shell keeps a second copy of every save in app storage -----------------------
+
+export function nativeSave(key, text) {
+  const b = native();
+  try {
+    return !!(b && b.saveRecord && b.saveRecord(String(key), String(text)));
+  } catch (e) {
+    return false;
+  }
+}
+
+export function nativeLoad(key) {
+  const b = native();
+  try {
+    return b && b.loadRecord ? String(b.loadRecord(String(key)) || '') : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+export function nativeClear(key) {
+  const b = native();
+  try {
+    if (b && b.clearRecord) b.clearRecord(String(key));
+  } catch (e) { /* nothing to clear */ }
+}
+
+// ---- Manners ---------------------------------------------------------------------------------
+
+let awake = null;
+export function keepAwake(on) {
+  if (awake === !!on) return;
+  awake = !!on;
+  const b = native();
+  try {
+    if (b && b.keepAwake) b.keepAwake(awake);
+  } catch (e) { /* the screen may sleep */ }
+}
+
+export function otherAudioPlaying() {
+  const b = native();
+  try {
+    return !!(b && b.otherAudioPlaying && b.otherAudioPlaying());
+  } catch (e) {
+    return false;
+  }
+}

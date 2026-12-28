@@ -28,7 +28,19 @@ await page.route('**/*', (route) => {
   if (u.origin !== 'https://appassets.androidplatform.net' || !existsSync(file)) { problems.push(`refused ${u}`); return route.fulfill({ status: 403 }); }
   return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)], headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': 'https://appassets.androidplatform.net' }, body: readFileSync(file) });
 });
-await page.addInitScript(() => { window.calls = []; window.AndroidBridge = { haptic: (k) => window.calls.push(k), exitApp: () => window.calls.push('EXIT'), getAppVersion: () => '1.0.0' }; });
+// The fake shell keeps its filing cabinet in sessionStorage so it survives a reload, as app storage would.
+await page.addInitScript(() => {
+  window.calls = [];
+  const cab = (k) => `cabinet:${k}`;
+  window.AndroidBridge = {
+    haptic: (k) => window.calls.push(k), exitApp: () => window.calls.push('EXIT'), getAppVersion: () => '1.0.0',
+    saveRecord: (k, v) => { sessionStorage.setItem(cab(k), v); return true; },
+    loadRecord: (k) => sessionStorage.getItem(cab(k)) || '',
+    clearRecord: (k) => sessionStorage.removeItem(cab(k)),
+    keepAwake: (on) => window.calls.push(`AWAKE:${on}`),
+    otherAudioPlaying: () => false,
+  };
+});
 const need = (c, m) => { if (!c) problems.push(m); };
 const ui = (id) => page.locator(`[data-ui="${id}"]`).last();
 const back = () => page.evaluate(() => window.MarginMustard.back());
@@ -51,6 +63,19 @@ need(await page.evaluate(() => window.__mm.audio.ctx.state === 'running'), 'audi
 await ui('unpause').click();
 await page.locator('[data-act=sow]').click();
 need(await page.evaluate(() => window.calls.includes('confirm')), 'no haptics through the bridge');
+need(await page.evaluate(() => window.calls.includes('AWAKE:true') && window.calls.lastIndexOf('AWAKE:true') > window.calls.lastIndexOf('AWAKE:false')), 'the screen is not kept awake while trading');
+// Saves are mirrored to the shell, and a wiped WebView profile is restored from that copy
+await page.waitForTimeout(900);
+const spent = await page.evaluate(() => window.__mm.G.S.cash);
+need(await page.evaluate(() => (sessionStorage.getItem('cabinet:margin-mustard/run') || '').includes('"seed0"')), 'the run was not mirrored to the shell');
+await page.evaluate(() => { window.MarginMustard.pause(); localStorage.clear(); });
+await page.reload();
+await page.waitForSelector('.cover');
+need(await ui('continue').count(), 'a wiped profile did not offer to continue from the shell copy');
+await ui('continue').click(); await page.waitForSelector('.hud');
+need(Math.abs((await page.evaluate(() => window.__mm.G.S.cash)) - spent) < 60, 'the restored company is not the one that was saved');
+need(await page.evaluate(() => !!localStorage.getItem('margin-mustard/run')), 'the restored run was not written back to localStorage');
+await page.waitForTimeout(300);
 for (const s of ['tap', 'tab', 'buy', 'invest', 'on', 'off', 'deny', 'bad', 'news', 'dilemma', 'bell', 'win', 'lose', 'achievement']) await page.evaluate((x) => window.__mm.audio.play(x), s);
 // Frame cost on a throttled processor
 const cdp = await page.context().newCDPSession(page);

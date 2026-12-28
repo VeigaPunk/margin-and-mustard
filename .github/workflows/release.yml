@@ -1,0 +1,33 @@
+name: Release
+
+# Pushing a tag such as v1.0.0 publishes release/margin-and-mustard-1.0.0.apk as a GitHub release.
+# The APK is built and signed offline with the release key, which never enters the repository or CI.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          APK="release/margin-and-mustard-${VERSION}.apk"
+          NOTES="release/NOTES-${VERSION}.md"
+          test -f "$APK"
+          test -f "$NOTES"
+          (cd release && sha256sum "margin-and-mustard-${VERSION}.apk" > "margin-and-mustard-${VERSION}.apk.sha256")
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK" "${APK}.sha256" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" "${APK}.sha256" \
+              --title "Margin & Mustard ${VERSION}" --notes-file "$NOTES" --verify-tag
+          fi

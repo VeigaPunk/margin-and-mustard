@@ -240,9 +240,21 @@ test('balance: an attentive mixed player finishes the career on the normal chart
   assert.ok(met > 0.6, `targets met: ${met}`);
 });
 
+// Staying clean is meant to be the hard road: the board target outruns an honest company, so pressure builds and
+// one formal warning can sink a thin treasury. It must stay possible on Limited Company and comfortable on Family Concern.
 test('balance: a player with no red policies can also finish', () => {
-  const wins = seeds.filter((seed) => run('clean', { seed, react: 4 }).over === 'floated').length;
-  assert.ok(wins >= 4, `${wins} of ${seeds.length} floated`);
+  const many = [...seeds, 11, 222, 3333, 44444, 555555, 6666666];
+  const floated = (charter) => many.filter((seed) => run('clean', { charter, seed, react: 4 }).over === 'floated').length;
+  const normal = floated('normal');
+  assert.ok(normal >= 7, `normal: ${normal} of ${many.length} floated`);
+  const easy = floated('easy');
+  assert.ok(easy >= many.length - 1, `easy: ${easy} of ${many.length} floated`);
+});
+
+test('balance: the board target bites an honest company but not a ruthless one', () => {
+  const peak = (bot) => seeds.map((seed) => { let top = 0; run(bot, { seed, react: 4 }, { step: (s) => { if (s.board > top) top = s.board; } }); return top; });
+  const clean = peak('clean');
+  assert.ok(clean.filter((b) => b > 50).length >= 4, `clean peak board pressure: ${clean.map(Math.round)}`);
 });
 
 test('balance: doing nothing loses, but not in the first two minutes', () => {

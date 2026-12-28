@@ -1,39 +1,72 @@
-// Three independent records in localStorage: the current run, the career records, and settings.
+// Three independent records: the current run, the career records, and settings.
 import { validate } from './sim/schema.js';
 import { ACHIEVEMENTS } from './data/achievements.js';
 import { CHARTERS, MODES } from './data/balance.js';
 import { ENDINGS } from './data/endings.js';
+import { nativeSave, nativeLoad, nativeClear } from './bridge.js';
 
 const RUN = 'margin-mustard/run';
 const BACKUP = 'margin-mustard/run-previous';
 const META = 'margin-mustard/records';
 const SETTINGS = 'margin-mustard/settings';
 
-function read(key) {
+// Every record is written twice: to localStorage, and through the Android shell to app storage, which Android
+// flushes when the app is closed. Each copy carries its write time, and the newest copy that parses wins.
+const STAMP = '@';
+
+function copies(key) {
+  const found = [];
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) {
-    return null;
-  }
+    if (raw) found.push({ at: Number(localStorage.getItem(key + STAMP)) || 0, value: JSON.parse(raw) });
+  } catch (e) { /* a damaged copy is no copy */ }
+  try {
+    const raw = nativeLoad(key);
+    const cut = raw.indexOf('\n');
+    if (cut > 0) found.push({ at: Number(raw.slice(0, cut)) || 0, value: JSON.parse(raw.slice(cut + 1)) });
+  } catch (e) { /* likewise */ }
+  return found.sort((a, b) => b.at - a.at).map((c) => c.value);
+}
+function read(key) {
+  const c = copies(key);
+  return c.length ? c[0] : null;
 }
 function write(key, value) {
+  let text;
   try {
-    localStorage.setItem(key, JSON.stringify(value));
-    return true;
+    text = JSON.stringify(value);
   } catch (e) {
     return false;
   }
+  const now = Date.now();
+  let ok = false;
+  try {
+    localStorage.setItem(key, text);
+    localStorage.setItem(key + STAMP, String(now));
+    ok = true;
+  } catch (e) { /* storage full or unavailable */ }
+  return nativeSave(key, `${now}\n${text}`) || ok;
+}
+function erase(key) {
+  try {
+    localStorage.removeItem(key);
+    localStorage.removeItem(key + STAMP);
+  } catch (e) { /* already gone */ }
+  nativeClear(key);
 }
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const count = (x) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? Math.min(1e12, x) : 0);
 
 export function loadRun() {
-  try {
-    return validate(read(RUN)) || validate(read(BACKUP));
-  } catch (e) {
-    return null;
+  for (const key of [RUN, BACKUP]) {
+    for (const copy of copies(key)) {
+      try {
+        const S = validate(copy);
+        if (S) return S;
+      } catch (e) { /* try the next copy */ }
+    }
   }
+  return null;
 }
 let saves = 0;
 export function saveRun(S) {
@@ -46,10 +79,8 @@ export function saveRun(S) {
   return write(RUN, S);
 }
 export function clearRun() {
-  try {
-    localStorage.removeItem(RUN);
-    localStorage.removeItem(BACKUP);
-  } catch (e) { /* nothing to clear */ }
+  erase(RUN);
+  erase(BACKUP);
 }
 
 export const freshMeta = () => ({ v: 1, founded: 0, finished: 0, floated: 0, quarters: 0, burgers: 0, decided: 0, richest: 0, lastRun: '', best: {}, achievements: {}, endings: {} });
@@ -103,7 +134,5 @@ export function loadSettings() {
 export const saveSettings = (s) => write(SETTINGS, s);
 
 export function shredEverything() {
-  try {
-    for (const k of [RUN, BACKUP, META, SETTINGS]) localStorage.removeItem(k);
-  } catch (e) { /* already gone */ }
+  for (const k of [RUN, BACKUP, META, SETTINGS]) erase(k);
 }

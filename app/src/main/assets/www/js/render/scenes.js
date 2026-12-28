@@ -492,7 +492,7 @@ function boardroom(S, r, t, dt, still) {
 
 export function sizeCanvas(cv) {
   const box = cv.getBoundingClientRect();
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const dpr = Math.min(2, window.devicePixelRatio || 1); // flat art gains nothing past 2x, and mid-range phones lose frames
   const w = Math.max(1, Math.round(box.width * dpr));
   const h = Math.max(1, Math.round(box.height * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }

@@ -175,6 +175,10 @@ export function attention(S, r = rates(S)) {
   if (S.patties < 4) out[1].push({ level: 1, note: r.starved ? 3 : 2 });
   if (r.spoil > 0.2) out[1].push({ level: 0, note: 4 });
   if (S.morale < 40) out[2].push({ level: S.morale < 25 ? 2 : 1, note: 1 });
+  // Level 0 entries are advice, not alarms: they name the bottleneck once it is clearly costing sales.
+  if (r.limit === 'stock' && S.patties < 4) out[2].push({ level: 0, note: 4 });
+  else if (r.limit === 'service' && r.demand > r.service * 1.15) out[2].push({ level: 0, note: 2 });
+  else if (r.limit === 'demand' && r.service > r.demand * 1.3 && S.patties > 30) out[2].push({ level: 0, note: 3 });
   if (S.board > 65) out[3].push({ level: S.board > 82 ? 2 : 1, note: 2 });
   if (S.scrutiny > 50) out[3].push({ level: S.scrutiny > 78 ? 2 : 1, note: 3 });
   if (S.memos > 0) out[3].push({ level: 0, note: 1 });
