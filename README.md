@@ -34,6 +34,15 @@ your browser or file manager the first time.
 
 Requires Android 7.0 (API 24) or newer with a reasonably current Android System WebView.
 
+## iPhone and iPad
+
+The same game runs on iOS 16 and newer from `ios/`: a small Swift app around the web files the Android app bundles.
+It is not on the App Store. Install the `.ipa` with [SideStore](https://sidestore.io), AltStore or Sideloadly, which
+sign it with your own Apple ID. With a free Apple ID the signature lasts 7 days, and SideStore and AltStore renew it.
+
+The `iOS` workflow builds the `.ipa` on a GitHub Mac (artifact `margin-and-mustard-ipa`), checks it and plays the game in an iPhone
+simulator. It has not been tried on a physical iPhone yet.
+
 ## Build
 
 You need JDK 17 or newer (21 is what it is built with) and an Android SDK with `platforms;android-36` and
