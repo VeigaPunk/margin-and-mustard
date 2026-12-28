@@ -25,7 +25,7 @@ final class GameUITests: XCTestCase {
     private func shot(_ name: String) throws {
         Thread.sleep(forTimeInterval: 1.5)
         guard let folder = ProcessInfo.processInfo.environment["SHOTS_DIR"] else { return }
-        try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
+        try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
     }
 
     func testCompanyIsFoundedAndKept() throws {
