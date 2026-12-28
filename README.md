@@ -69,7 +69,8 @@ With none of these, the build says so and signs with the local debug key. Do not
 
 Releases are signed offline. Copy the signed APK to `release/margin-and-mustard-<version>.apk`, write
 `release/NOTES-<version>.md`, set `release/VERSION`, and push. The `Release` workflow attaches the file to a GitHub
-release when a `v<version>` tag is pushed, when the repository is made public, or when it is run by hand.
+release when that push lands on `main`, when a `v<version>` tag is pushed, when the repository is made public, or
+when it is run by hand from the Actions tab.
 
 ## Test
 
