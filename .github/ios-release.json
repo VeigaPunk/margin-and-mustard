@@ -1,0 +1,9 @@
+{
+  "tag": "v1.0.0",
+  "title": "Margin & Mustard 1.0.0",
+  "file": "margin-and-mustard-1.0.0.ipa",
+  "run": 52384374954,
+  "artifact": "margin-and-mustard-ipa",
+  "sha256": "bd14fa1303269851d0fc55f67f222d66945d20b058435795095222fccd73f3f4",
+  "notes": "## iPhone\n\n`margin-and-mustard-1.0.0.ipa` is the iPhone and iPad version, for iOS 16.0 or later. Install it with SideStore, AltStore or Sideloadly, which sign it with your own Apple ID; with a free Apple ID it has to be refreshed every 7 days. It was tested on the iPhone simulator, not yet on a real iPhone.\n\nSHA-256: `bd14fa1303269851d0fc55f67f222d66945d20b058435795095222fccd73f3f4`\n"
+}
