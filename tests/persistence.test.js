@@ -55,3 +55,46 @@ test('storage that throws does not throw at the player', () => {
   store.clearRun();
   globalThis.localStorage = real;
 });
+
+test('best scores keep the quarters and valuation of the company that earned them', () => {
+  const S = run('idle', { seed: 31 });
+  const r = result(S);
+  const m = store.freshMeta();
+  assert.equal(store.recordRun(m, S, { ...r, score: 12000, quarters: 8, valuation: 20000, conscience: 70 }), true);
+  const later = { ...S, seed0: S.seed0 + 1, tick: S.tick + 1 };
+  assert.equal(store.recordRun(m, later, { ...r, score: 9000, quarters: 18, valuation: 40000, conscience: 95 }), false);
+  assert.deepEqual(m.best['career/normal'], { score: 12000, quarters: 8, valuation: 20000, conscience: 70 });
+  const bestRun = { ...later, tick: later.tick + 1 };
+  assert.equal(store.recordRun(m, bestRun, { ...r, score: 13000, quarters: 11, valuation: 30000, conscience: 60 }), true);
+  assert.deepEqual(m.best['career/normal'], { score: 13000, quarters: 11, valuation: 30000, conscience: 60 });
+});
+
+test('a newer malformed record does not hide or overwrite the intact native mirror', () => {
+  const nativeDisk = new Map();
+  globalThis.window = {
+    AndroidBridge: {
+      loadRecord: (k) => nativeDisk.get(k) || '',
+      saveRecord: (k, v) => { nativeDisk.set(k, v); return true; },
+      clearRecord: (k) => { nativeDisk.delete(k); },
+    },
+  };
+  try {
+    const m = store.freshMeta();
+    m.founded = 4; m.floated = 2; m.best['career/normal'] = { score: 5000, quarters: 8, valuation: 12000, conscience: 80 };
+    store.saveMeta(m);
+    store.saveSettings({ v: 1, music: 0.2, sfx: 0.4, muted: false, haptics: false, motion: 'full' });
+    const now = Date.now() + 10000;
+    for (const [key, bad] of [['margin-mustard/records', '{"v":1}'], ['margin-mustard/settings', '7']]) {
+      disk.set(key, bad);
+      disk.set(key + '@', String(now));
+    }
+    assert.equal(store.loadMeta().founded, 4);
+    assert.equal(store.loadMeta().best['career/normal'].score, 5000);
+    assert.equal(store.loadSettings().music, 0.2);
+    assert.equal(store.loadSettings().motion, 'full');
+  } finally {
+    store.shredEverything();
+    delete globalThis.window;
+    disk.clear();
+  }
+});

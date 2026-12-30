@@ -11,7 +11,7 @@ const META = 'margin-mustard/records';
 const SETTINGS = 'margin-mustard/settings';
 
 // Every record is written twice: to localStorage, and through the Android shell to app storage, which Android
-// flushes when the app is closed. Each copy carries its write time, and the newest copy that parses wins.
+// flushes when the app is closed. Each copy carries its write time, and the newest valid copy wins.
 const STAMP = '@';
 
 function copies(key) {
@@ -27,9 +27,11 @@ function copies(key) {
   } catch (e) { /* likewise */ }
   return found.sort((a, b) => b.at - a.at).map((c) => c.value);
 }
-function read(key) {
-  const c = copies(key);
-  return c.length ? c[0] : null;
+function readValid(key, ok) {
+  for (const value of copies(key)) {
+    try { if (ok(value)) return value; } catch (e) { /* try the next copy */ }
+  }
+  return null;
 }
 function write(key, value) {
   let text;
@@ -73,8 +75,8 @@ export function saveRun(S) {
   if (!S) return false;
   // Every so often keep the last good file, in case the next write is cut short.
   if (saves++ % 12 === 0) {
-    const old = read(RUN);
-    if (old && isObj(old) && old.seed0 === S.seed0) write(BACKUP, old);
+    const old = readValid(RUN, (d) => isObj(d) && d.seed0 === S.seed0 && !!validate(d));
+    if (old) write(BACKUP, old);
   }
   return write(RUN, S);
 }
@@ -86,9 +88,11 @@ export function clearRun() {
 export const freshMeta = () => ({ v: 1, founded: 0, finished: 0, floated: 0, quarters: 0, burgers: 0, decided: 0, richest: 0, lastRun: '', best: {}, achievements: {}, endings: {} });
 
 export function loadMeta() {
-  const d = read(META);
+  const nums = ['founded', 'finished', 'floated', 'quarters', 'burgers', 'decided', 'richest'];
+  const d = readValid(META, (x) => isObj(x) && x.v === 1 && isObj(x.best) && isObj(x.achievements) && isObj(x.endings)
+    && nums.every((k) => x[k] === undefined || Number.isFinite(x[k])) && (x.lastRun === undefined || typeof x.lastRun === 'string'));
   const m = freshMeta();
-  if (!isObj(d) || d.v !== 1) return m;
+  if (!d) return m;
   for (const k of ['founded', 'finished', 'floated', 'quarters', 'burgers', 'decided', 'richest']) m[k] = count(d[k]);
   m.lastRun = typeof d.lastRun === 'string' ? d.lastRun.slice(0, 60) : '';
   for (const mode of Object.keys(MODES)) for (const ch of Object.keys(CHARTERS)) {
@@ -114,18 +118,21 @@ export function recordRun(meta, S, r) {
   meta.richest = Math.max(meta.richest, r.peakCash);
   meta.endings[r.ending.id] = (meta.endings[r.ending.id] || 0) + 1;
   const slot = `${S.mode}/${S.charter}`;
-  const b = meta.best[slot] || { score: 0, quarters: 0, valuation: 0, conscience: 0 };
-  const better = r.score > b.score;
-  meta.best[slot] = { score: Math.max(b.score, r.score), quarters: Math.max(b.quarters, r.quarters), valuation: Math.max(b.valuation, r.valuation), conscience: Math.max(b.conscience, r.conscience) };
+  const b = meta.best[slot];
+  const better = r.score > (b ? b.score : 0);
+  if (!b || better) meta.best[slot] = { score: r.score, quarters: r.quarters, valuation: r.valuation, conscience: r.conscience };
   saveMeta(meta);
   return better;
 }
 
 export const freshSettings = () => ({ v: 1, music: 0.5, sfx: 0.7, muted: false, haptics: true, motion: 'auto' });
 export function loadSettings() {
-  const d = read(SETTINGS);
+  const ok = (x) => isObj(x) && (
+    (typeof x.music === 'number' && x.music >= 0 && x.music <= 1) || (typeof x.sfx === 'number' && x.sfx >= 0 && x.sfx <= 1)
+    || typeof x.muted === 'boolean' || typeof x.haptics === 'boolean' || ['auto', 'reduced', 'full'].includes(x.motion));
+  const d = readValid(SETTINGS, ok);
   const s = freshSettings();
-  if (!isObj(d)) return s;
+  if (!d) return s;
   for (const k of ['music', 'sfx']) if (typeof d[k] === 'number' && d[k] >= 0 && d[k] <= 1) s[k] = d[k];
   for (const k of ['muted', 'haptics']) if (typeof d[k] === 'boolean') s[k] = d[k];
   if (['auto', 'reduced', 'full'].includes(d.motion)) s.motion = d.motion;

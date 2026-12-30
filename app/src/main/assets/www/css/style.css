@@ -12,7 +12,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; height: 100%; }
+html { font-size: calc(100% * var(--font-scale, 1)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; height: 100%; }
 body {
   margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--ink);
   font: 450 0.9375rem/1.45 Franklin, sans-serif; font-variant-numeric: tabular-nums lining-nums;
@@ -325,7 +325,7 @@ figcaption { font: 700 0.9375rem Caslon, serif; border-top: 1px solid var(--ink)
   .sheet-foot { padding: 14px 30px 22px; }
   .cover { padding: 44px 30px 34px; }
 }
-@media (min-width: 700px) and (min-height: 700px) { html { font-size: 112.5%; } }
+@media (min-width: 700px) and (min-height: 700px) { html { font-size: calc(112.5% * var(--font-scale, 1)); } }
 @media (min-width: 900px) and (min-height: 560px) {
   .stage { flex-direction: row; }
   .view { width: 50%; display: flex; flex-direction: column; border-right: 1px solid var(--rule); background: #e2dcc5; }

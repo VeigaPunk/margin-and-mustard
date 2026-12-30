@@ -379,6 +379,6 @@ export const AMBIENT = [
   { id: 'walkout', bad: true, p: (S) => (S.morale < 45 ? 0.3 : 0.08), fx: () => ({ morale: -7, buff: { key: 'serviceMul', val: 0.7, secs: 20, label: 'Walkout' } }), cause: 'incident', text: 'A staff walkout slows the counter.' },
   { id: 'column', p: (S) => (S.trust > 55 ? 0.22 : 0.06), fx: () => ({ buff: { key: 'demandAdd', val: 0.2, secs: 30, label: 'Newspaper column' } }), cause: 'incident', text: 'A food columnist creates 30 seconds of extra demand.' },
   { id: 'cough', p: (S) => (S.cattle > 30 ? 0.2 : 0.06), fx: () => ({ disease: 12 }), cause: 'incident', text: 'Something is going round the herd.' },
-  { id: 'coach', p: () => 0.14, fx: () => ({ cash: 70, patties: -6 }), cause: 'incident', text: 'A coach party stops for lunch and pays in exact change.' },
+  { id: 'coach', p: (S) => (S.patties >= 6 ? 0.14 : 0), fx: () => ({ cash: 70, patties: -6 }), cause: 'incident', text: 'A coach party stops for lunch and pays in exact change.' },
   { id: 'quiet', p: () => 1, fx: () => ({ trust: 2 }), cause: 'news', text: 'A quiet news cycle. The public forgets a little.' },
 ];

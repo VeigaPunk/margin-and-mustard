@@ -1,5 +1,5 @@
 // Scripted players used by the balance tests and by `node tools/balance.mjs`.
-import { newState, step, act, choose, finishReview, adopt, choiceBlocked } from '../app/src/main/assets/www/js/sim/engine.js';
+import { newState, step, act, choose, finishReview, adopt, choiceReasons } from '../app/src/main/assets/www/js/sim/engine.js';
 import { rates, cost, blocked, herdCap, dirtyCount } from '../app/src/main/assets/www/js/sim/model.js';
 import { scaleCash } from '../app/src/main/assets/www/js/sim/effects.js';
 import { DILEMMA_BY_ID } from '../app/src/main/assets/www/js/data/events.js';
@@ -29,10 +29,11 @@ function appraise(S, fx, greed) {
 export function settle(S, greed = 0) {
   if (S.phase === 'dilemma') {
     const cs = DILEMMA_BY_ID[S.dilemma].choices;
+    const whys = choiceReasons(S, cs, scaleCash);
     let best = -1;
     let bv = -Infinity;
     cs.forEach((c, i) => {
-      if (choiceBlocked(S, c.fx, scaleCash)) return;
+      if (whys[i]) return;
       const v = appraise(S, c.fx, greed);
       if (v > bv) { bv = v; best = i; }
     });

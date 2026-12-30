@@ -226,8 +226,10 @@ function factory(S, r, t, dt, still) {
   const ill = clamp((V.disease - 20) / 50, 0, 1);
   rect(0, 0, W, 60, se.sky);
   hills(se, 24);
-  V.belt += V.out * dt * 26 * (still ? 0.4 : 1);
-  V.press += V.out * dt * 3.2;
+  if (!still) {
+    V.belt += V.out * dt * 26;
+    V.press += V.out * dt * 3.2;
+  }
 
   // Chimneys and smoke: cream when honest, green with questionable feed, dark with disease.
   const stacks = 1 + Math.ceil(S.up.line / 2);
@@ -288,7 +290,7 @@ function factory(S, r, t, dt, still) {
   if (V.out > 0.02) for (let x = x0 + off; x < x1 - 5; x += spacing) if (x > x0 + 6) patty(x, 122.5, 0.85, bad);
   for (let i = 0; i < presses; i++) {
     const x = x0 + gap * (i + 0.5);
-    const p = Math.max(0, Math.sin(V.press * 2 + i * 1.3));
+    const p = still ? 0.35 : Math.max(0, Math.sin(V.press * 2 + i * 1.3));
     rect(x - 2.5, 65, 5, 28 + p * 14, '#7d8472'); rr(x - 9, 91 + p * 14, 18, 11, 2, S.pol.guards ? C.brick : '#59665a');
     if (!S.pol.guards) {
       c.strokeStyle = C.mustard; c.lineWidth = 1.8; c.strokeRect(x - 13, 88, 26, 33);
@@ -394,7 +396,7 @@ function counter(S, r, t, dt, still) {
   const short = clamp(1 - V.sell / Math.max(0.05, V.demand), 0, 1);
   const room = Math.floor((cx - 4) / 19);
   const q = clamp(Math.round(V.demand * 2.4 + short * 9), V.demand < 0.15 ? 0 : 1, room + 4);
-  V.serve += V.sell * dt * 0.8;
+  if (!still) V.serve += V.sell * dt * 0.8;
   const slide = still ? 0 : (V.serve % 1) * 19;
   const shown = Math.floor(V.serve);
   for (let i = q; i >= 0; i--) {
@@ -452,10 +454,18 @@ function boardroom(S, r, t, dt, still) {
   let lo = 0; let hi = 4;
   for (const h of H) { hi = Math.max(hi, h[0], h[1], h[2]); lo = Math.min(lo, h[0]); }
   hi *= 1.08;
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) { lo = 0; hi = 4.32; }
+  if (hi - lo <= 0) hi = lo + 4;
   const py = (v) => iy + ih - ((v - lo) / (hi - lo)) * ih;
   const px = (i) => ix + (H.length < 2 ? iw : (i / (H.length - 1)) * iw);
-  const stepV = hi - lo > 24 ? 10 : hi - lo > 9 ? 5 : 2;
-  for (let v = Math.ceil(lo / stepV) * stepV; v <= hi; v += stepV) { line(ix, py(v), ix + iw, py(v), v === 0 ? '#8c8a70' : '#e2dabb', v === 0 ? 1 : 0.8); text(`${v < 0 ? '\u2212' : ''}$${Math.abs(v)}`, ix - 4, py(v) + 3, 8.5, '#5f604e', 'right'); }
+  const raw = (hi - lo) / 10;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const stepV = [1, 2, 5, 10].map((m) => m * mag).find((v) => v >= raw) || 10 * mag;
+  const first = Math.ceil(lo / stepV) * stepV;
+  for (let i = 0; i < 16 && first + i * stepV <= hi; i++) {
+    const v = Number((first + i * stepV).toPrecision(12));
+    line(ix, py(v), ix + iw, py(v), v === 0 ? '#8c8a70' : '#e2dabb', v === 0 ? 1 : 0.8); text(`${v < 0 ? '\u2212' : ''}$${Math.abs(v)}`, ix - 4, py(v) + 3, 8.5, '#5f604e', 'right');
+  }
   const plot = (k, col, w, dash) => { c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.lineJoin = 'round'; c.beginPath(); H.forEach((h, i) => (i ? c.lineTo(px(i), py(h[k])) : c.moveTo(px(i), py(h[k])))); c.stroke(); c.setLineDash([]); };
   c.fillStyle = 'rgba(129,151,85,.22)'; c.beginPath(); c.moveTo(px(0), py(0)); H.forEach((h, i) => c.lineTo(px(i), py(h[0]))); c.lineTo(px(H.length - 1), py(0)); c.fill();
   plot(1, '#a8741a', 1.6, [4, 3]);

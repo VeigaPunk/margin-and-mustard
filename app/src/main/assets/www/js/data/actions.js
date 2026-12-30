@@ -47,7 +47,7 @@ export const UPGRADE_MAX = 5;
 export const POLICIES = {
   clearing: {
     div: 0, icon: 'axe', name: 'Clear protected land',
-    up: '+70% feed yield', down: 'Scrutiny climbs. The trees do not come back.',
+    up: '+70% feed yield', down: 'Soil wears out 80% faster. Scrutiny climbs. The trees do not come back.',
     onLog: 'Protected land clearing authorized.', offLog: 'Protected land clearing suspended.',
     scrutiny: 0.085, cause: 'clearing',
   },
@@ -71,7 +71,7 @@ export const POLICIES = {
   },
   cutCorners: {
     div: 2, icon: 'scissors', name: 'Cut pay & portions',
-    up: '+$3 margin per burger', down: 'Morale falls quickly. Wages withheld are noted.',
+    up: '+$3 margin per burger', down: 'Morale and trust fall quickly. Wages withheld are noted.',
     onLog: 'Pay and portion cuts authorized.', offLog: 'Pay and portion cuts suspended.',
     scrutiny: 0.065, cause: 'cutCorners',
   },

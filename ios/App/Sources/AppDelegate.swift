@@ -32,5 +32,5 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidBecomeActive(_ scene: UIScene) { game?.resume() }
 
-    func sceneWillResignActive(_ scene: UIScene) { game?.pause() }
+    func sceneDidEnterBackground(_ scene: UIScene) { game?.pause() }
 }

@@ -10,7 +10,7 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ENDINGS } from '../data/endings.js';
 import { rates } from '../sim/model.js';
 import { describeFx, scaleCash } from '../sim/effects.js';
-import { choiceBlocked } from '../sim/engine.js';
+import { choiceReasons } from '../sim/engine.js';
 import { appVersion } from '../bridge.js';
 
 const chips = (list) => h('span', { class: 'chips' }, list.map((x) => h('span', { class: `chip ${x.good === true ? 'good' : x.good === false ? 'bad' : ''}`, text: x.text })));
@@ -48,6 +48,7 @@ export function guideSheet() {
 
 export function menuSheet(G) {
   const S = G.S;
+  const wasPaused = G.paused;
   const item = (label, id, run) => h('button', { type: 'button', class: 'btn wide', 'data-ui': id, onclick: run }, label);
   openModal({
     id: 'menu', label: 'Business suspended', title: 'A moment off the clock',
@@ -60,8 +61,8 @@ export function menuSheet(G) {
         item('Records', 'records', () => recordsSheet(G)), item('Settings', 'settings', () => settingsSheet(G)),
         item('Save & go to title', 'quit', () => G.toTitle())),
     ],
-    actions: [{ label: 'Back to work', id: 'resume', primary: true, run: (m) => m.close() }],
-    onClose: () => G.setPaused(false),
+    actions: [{ label: 'Back to work', id: 'resume', primary: true, run: (m) => { m.close(); G.setPaused(false); } }],
+    onClose: () => G.setPaused(wasPaused),
   });
 }
 
@@ -100,9 +101,10 @@ export function dilemmaSheet(G) {
   const S = G.S;
   const d = DILEMMA_BY_ID[S.dilemma];
   const body = h('div', { class: 'dilemma' }, h('p', { class: 'story', text: d.body }));
-  const m = openModal({ id: 'dilemma', label: `${DIVISIONS[d.div].name}: for your decision`, title: d.title, dismissible: false, tone: 'memo', body: [body], actions: [], onBack: () => G.openMenu() });
+  const m = openModal({ id: 'dilemma', label: `${DIVISIONS[d.div].name}: for your decision`, title: d.title, dismissible: false, tone: 'memo', body: [body], actions: [{ label: 'Menu', id: 'sheet-menu', run: () => G.openMenu() }], onBack: () => G.openMenu() });
+  const whys = choiceReasons(S, d.choices, scaleCash);
   const opts = d.choices.map((c, i) => {
-    const why = choiceBlocked(S, c.fx, scaleCash);
+    const why = whys[i];
     const b = h('button', { type: 'button', class: `option choice ${why ? 'blocked' : ''}`, 'data-ui': `choice${i}`, 'aria-disabled': String(!!why), onclick: () => {
       if (why) { G.deny(`${why}, which you do not have.`, b); return; }
       const said = G.decide(i);
@@ -139,7 +141,7 @@ export function reviewSheet(G) {
         h('div', null, h('span', { text: 'Scrutiny' }), h('b', { text: `${Math.round(R.scrutiny)}%` }), h('small', { text: `was ${Math.round(R.scrutiny0)}%` })),
         h('div', null, h('span', { text: 'Board pressure' }), h('b', { text: `${Math.round(R.board)}%` }), h('small', { text: `${S.warnings} warning${S.warnings === 1 ? '' : 's'}` }))),
     ],
-    actions: [{ label: last ? 'Float the company' : 'To the resolutions', id: 'next', primary: true, run: (m) => { m.close(true); G.reviewDone(); } }],
+    actions: [{ label: 'Menu', id: 'sheet-menu', run: () => G.openMenu() }, { label: last ? 'Float the company' : 'To the resolutions', id: 'next', primary: true, run: (m) => { m.close(true); G.reviewDone(); } }],
   });
 }
 
@@ -159,7 +161,7 @@ export function resolutionSheet(G) {
         } }, h('span', { class: 'radio', 'aria-hidden': 'true' }), h('span', null, h('strong', { text: r.name }), chips([{ text: r.pro, good: true }, { text: r.con, good: false }]), h('small', { text: r.why })));
         return b;
       }))],
-    actions: [{ label: 'Adopt', id: 'adopt', primary: true, run: (x) => { if (!sel) return; x.close(true); G.adoptResolution(sel); } }],
+    actions: [{ label: 'Menu', id: 'sheet-menu', run: () => G.openMenu() }, { label: 'Adopt', id: 'adopt', primary: true, run: (x) => { if (!sel) return; x.close(true); G.adoptResolution(sel); } }],
   });
   m.sheet.querySelector('[data-ui=adopt]').disabled = true;
 }

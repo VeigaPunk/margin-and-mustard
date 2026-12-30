@@ -37,6 +37,7 @@ final class HostBridge: NSObject, WKScriptMessageHandler {
           const load = key => Object.prototype.hasOwnProperty.call(app.records, key) ? app.records[key] : '';
           const save = (key, value) => { app.records[key] = value; post('save', key, value); return true; };
           const clear = key => { delete app.records[key]; post('clear', key); };
+          window.__mmSetOtherAudio = v => { app.otherAudio = !!v; };
           window.addEventListener('error', e => post('error', String(e.message) + ' ' + e.filename + ':' + e.lineno));
           window.addEventListener('unhandledrejection', e => post('error', 'rejection: ' + String(e.reason)));
           \(Game.bridge)
@@ -64,6 +65,12 @@ final class HostBridge: NSObject, WKScriptMessageHandler {
         default:
             Log.shell.error("bridge: unknown call \(call, privacy: .public)")
         }
+    }
+
+    /// The page that asked to stay awake is gone, so nothing holds the screen on now.
+    func resetAwake() {
+        awake = false
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     /// The games' own names for a buzz. iPads have no haptic motor and ignore these.
