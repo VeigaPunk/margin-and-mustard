@@ -9,6 +9,15 @@ export function initModals(node, changed) { root = node; onChange = changed; }
 export const modalOpen = () => stack.length > 0;
 export const topModal = () => stack[stack.length - 1] || null;
 
+function syncModalIsolation() {
+  const top = stack[stack.length - 1];
+  for (const m of stack) {
+    const onTop = m === top;
+    m.wrap.inert = !onTop;
+    m.wrap.setAttribute('aria-hidden', onTop ? 'false' : 'true');
+  }
+}
+
 export function openModal({ id, label, title, body = [], actions = [], dismissible = true, tone = '', onClose, onBack }) {
   const back = document.activeElement;
   const headId = `m-${id}-${Date.now()}`;
@@ -33,15 +42,16 @@ export function openModal({ id, label, title, body = [], actions = [], dismissib
   wrap.addEventListener('click', (e) => { if (e.target === wrap && dismissible) close(); });
   wrap.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
-    const f = [...sheet.querySelectorAll('button,input,[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent);
+    const f = [...sheet.querySelectorAll('button,input,summary,[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent);
     if (!f.length) return;
     const first = f[0];
     const last = f[f.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    if (e.shiftKey && (document.activeElement === first || !f.includes(document.activeElement))) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
   handle.wrap = wrap;
   root.append(wrap);
   stack.push(handle);
+  syncModalIsolation();
   head.querySelector('h2').focus({ preventScroll: true });
   onChange();
 
@@ -50,8 +60,9 @@ export function openModal({ id, label, title, body = [], actions = [], dismissib
     if (i < 0) return;
     stack.splice(i, 1);
     wrap.remove();
-    if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+    syncModalIsolation();
     onChange();
+    if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
     if (onClose && silent !== true) onClose();
   }
   return handle;

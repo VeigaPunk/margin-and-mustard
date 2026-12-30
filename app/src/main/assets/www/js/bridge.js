@@ -24,7 +24,7 @@ export function appVersion() {
   try {
     if (b && b.getAppVersion) return String(b.getAppVersion());
   } catch (e) { /* fall through */ }
-  return '1.0.0 (browser)';
+  return '1.0.1 (browser)';
 }
 
 // ---- Records: the shell keeps a second copy of every save in app storage -----------------------

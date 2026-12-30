@@ -128,8 +128,9 @@ const G = {
     this.sound('bad');
     this.buzz('heavy');
   },
-  musicTouched() { audio.yieldMusic(false); },
+  musicTouched() { musicOptOut = true; audio.yieldMusic(false); },
   applySettings() {
+    sceneDirty = true;
     store.saveSettings(this.settings);
     audio.configure(this.settings);
     document.body.classList.toggle('still', this.still());
@@ -182,6 +183,7 @@ function showPanel() {
 }
 
 function render() {
+  sceneDirty = true;
   const S = G.S;
   if (!S || !ui.panel) return;
   const m = mods(S);
@@ -203,6 +205,7 @@ function render() {
     ui.lastLog = l;
     ui.ticker.children[0].textContent = `Q${l.q} D${l.d}`;
     ui.ticker.children[1].textContent = l.text;
+    ui.ticker.setAttribute('aria-label', `Latest record, Q${l.q} D${l.d}: ${l.text}. Open the corporate record.`);
     ui.ticker.className = `ticker k-${l.kind}`;
     pulse(ui.ticker, 'fresh');
     ui.sidelog.replaceChildren(...S.log.slice(1, 14).map((x) => h('li', { class: `k-${x.kind}` }, h('span', { class: 'when', text: `Q${x.q} D${x.d}` }), h('span', { text: x.text }))));
@@ -292,10 +295,12 @@ let saveClock = 0;
 let awardClock = 0;
 let drawAt = 0;
 let sceneT = 0;
+let sceneDirty = true;
 
 // Measuring the canvas forces layout, so it is only done when its box may have changed.
 let measure = true;
 function frameScene(dt, force) {
+  if (force) sceneDirty = true;
   if (!G.S || !ui.r) return;
   if (force || measure || !ui.canvas.width) { sizeCanvas(ui.canvas); measure = false; }
   drawScene(ui.canvas, G.tab, G.S, ui.r, sceneT, dt, G.still());
@@ -326,10 +331,11 @@ function frame(now) {
   } else if (!modalOpen() && S.phase !== 'run') phase();
   if (dirtyAt && now > dirtyAt) save();
   // Thirty pictures a second is plenty for a farm.
-  if (now - drawAt > 31 && !(modalOpen() && drawAt)) {
+  if ((running || sceneDirty) && now - drawAt > 31 && !(modalOpen() && drawAt)) {
     const d = Math.min(0.1, (now - drawAt) / 1000);
     drawAt = now;
     frameScene(running ? d : 0);
+    sceneDirty = false;
   }
 }
 
@@ -340,7 +346,7 @@ function background() {
   keepAwake(false);
   audio.suspend();
 }
-function foreground() { last = performance.now(); acc = 0; audio.resume(); }
+function foreground() { last = performance.now(); acc = 0; syncMusicYield(); audio.resume(); }
 
 // Returns true when handled. Called by the Android Back button and by Escape.
 function back() {
@@ -355,12 +361,26 @@ window.MarginMustard = { back, pause: background, resume: foreground };
 document.addEventListener('visibilitychange', () => (document.hidden ? background() : foreground()));
 window.addEventListener('pagehide', () => save());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-// The first touch starts the sound. If the player already has music or a podcast on, the score stays out of its way.
-function wake() {
-  if (!audio.ctx && otherAudioPlaying()) {
+// The first touch starts the sound. While another app has music or a podcast on, the score stays out of its way
+// and comes back when that music stops (unless the player has just turned ours up by hand).
+// Android counts our own sound as music that is playing, so there we ask only while ours is silent: before the first
+// touch and on the way back from the background. The iPhone's answer leaves our sound out.
+let musicOptOut = false;
+const canTellMusic = () => !!window.__mmSetOtherAudio || !audio.ctx || !audio.wantRun;
+function syncMusicYield() {
+  if (!canTellMusic()) return;
+  const other = otherAudioPlaying();
+  if (!other) {
+    musicOptOut = false;
+    if (audio.yielding) audio.yieldMusic(false);
+  } else if (!musicOptOut && !audio.yielding) {
+    const first = !audio.ctx;
     audio.yieldMusic(true);
-    setTimeout(() => toast('Your own music is playing, so ours is staying off. Sound effects remain.', 'news', 4200), 600);
+    if (first) setTimeout(() => toast('Your own music is playing, so ours is staying off. Sound effects remain.', 'news', 4200), 600);
   }
+}
+function wake() {
+  syncMusicYield();
   audio.unlock();
 }
 document.addEventListener('pointerdown', wake, { capture: true, passive: true });

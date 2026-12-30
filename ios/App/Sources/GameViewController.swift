@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 import WebKit
 
@@ -50,6 +51,10 @@ final class GameViewController: UIViewController, WKNavigationDelegate, UIScroll
                                                queue: .main) { [weak self] _ in
             self?.web.scrollView.setContentOffset(.zero, animated: false)
         }
+        NotificationCenter.default.addObserver(forName: UIContentSizeCategory.didChangeNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            self?.applyFontScale()
+        }
         load()
     }
 
@@ -57,6 +62,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate, UIScroll
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if traitCollection.preferredContentSizeCategory != previousTraitCollection?.preferredContentSizeCategory {
+            applyFontScale()
+        }
+    }
 
     private func load() {
         let content = web.configuration.userContentController
@@ -72,8 +84,30 @@ final class GameViewController: UIViewController, WKNavigationDelegate, UIScroll
     }
 
     func resume() {
+        let otherAudio = AVAudioSession.sharedInstance().isOtherAudioPlaying
+        web?.evaluateJavaScript("window.__mmSetOtherAudio && window.__mmSetOtherAudio(\(otherAudio))")
         web?.evaluateJavaScript(Game.resume)
+        applyFontScale()
         UIApplication.shared.isIdleTimerDisabled = bridge.awake
+    }
+
+    /// System text size scaled into the 85%–130% range Android's fontScale allows, so buttons stay on the screen.
+    private var fontScale: Double {
+        switch traitCollection.preferredContentSizeCategory {
+        case .extraSmall: return 0.85
+        case .small: return 0.9
+        case .medium: return 0.95
+        case .extraLarge: return 1.1
+        case .extraExtraLarge: return 1.2
+        case .extraExtraExtraLarge,
+             .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge,
+             .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge: return 1.3
+        default: return 1.0
+        }
+    }
+
+    private func applyFontScale() {
+        web?.evaluateJavaScript("document.documentElement.style.setProperty('--font-scale', '\(fontScale)')")
     }
 
     // MARK: - WKNavigationDelegate
@@ -87,11 +121,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate, UIScroll
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         Log.shell.notice("web: loaded")
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        applyFontScale()
     }
 
     /// iOS may kill the page's process for memory; the game autosaves, so a fresh page picks up from there.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         Log.shell.error("web: content process ended; reloading")
+        bridge.resetAwake()
         load()
     }
 

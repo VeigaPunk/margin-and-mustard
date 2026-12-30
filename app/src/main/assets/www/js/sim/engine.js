@@ -150,8 +150,10 @@ function togglePolicy(S, id, emit) {
   return { ok: true, on };
 }
 
+const hasOwn = (t, id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(t, id);
+
 export function choose(S, index, emit = []) {
-  if (S.phase !== 'dilemma' || !S.dilemma) return null;
+  if (S.phase !== 'dilemma' || !hasOwn(DILEMMA_BY_ID, S.dilemma) || !Number.isInteger(index)) return null;
   const d = DILEMMA_BY_ID[S.dilemma];
   const c = d.choices[index];
   if (!c) return null;
@@ -166,10 +168,21 @@ export function choose(S, index, emit = []) {
   return said;
 }
 
-// A choice is only refused when it costs cash the company does not have; there is always a free option.
-export function choiceBlocked(S, fx, priceOf) {
+// A choice is refused when it costs cash or stock the company does not have, unless every choice would be refused.
+export function choiceBlocked(S, fx, priceOf, resources = true) {
   const n = fx.payArrears ? -S.arrears : priceOf(S, fx.cash || 0);
-  return n < 0 && S.cash < -n ? `Needs $${Math.ceil(-n)}` : '';
+  if (n < 0 && S.cash < -n) return `Needs $${Math.ceil(-n)}`;
+  if (resources) {
+    for (const k of ['feed', 'patties', 'cattle']) {
+      if (fx[k] < 0 && S[k] + 1e-6 < -fx[k]) return `Needs ${Math.ceil(-fx[k])} ${k}`;
+    }
+  }
+  return '';
+}
+
+export function choiceReasons(S, choices, priceOf) {
+  const why = choices.map((c) => choiceBlocked(S, c.fx, priceOf));
+  return why.some((w) => !w) ? why : choices.map((c) => choiceBlocked(S, c.fx, priceOf, false));
 }
 
 // ---- Quarter boundary ------------------------------------------------------------------------
@@ -223,10 +236,11 @@ export function finishReview(S, emit = []) {
 }
 
 export function adopt(S, id, emit = []) {
-  if (S.phase !== 'resolution' || !S.draft.includes(id)) return false;
+  const r = RESOLUTIONS.find((x) => x.id === id);
+  if (S.phase !== 'resolution' || !r || !S.draft.includes(id)) return false;
   S.resolutions.push(id);
   S.draft = [];
-  log(S, `Resolution adopted: ${RESOLUTIONS.find((r) => r.id === id).name}.`, 'choice');
+  log(S, `Resolution adopted: ${r.name}.`, 'choice');
   beginQuarter(S, emit);
   return true;
 }
@@ -273,7 +287,7 @@ function pickDilemma(S) {
 }
 
 export function openDilemma(S, id, emit = []) {
-  if (!DILEMMA_BY_ID[id]) return false;
+  if (!hasOwn(DILEMMA_BY_ID, id)) return false;
   S.dilemma = id;
   S.phase = 'dilemma';
   S.seen[id] = (S.seen[id] || 0) + 1;

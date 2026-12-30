@@ -117,6 +117,7 @@ public final class MainActivity extends Activity {
     // ---- WebView ----------------------------------------------------------------------------
 
     private void openOffice() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         try {
             web = new WebView(this);
         } catch (RuntimeException e) { // no WebView provider installed, or it is being updated

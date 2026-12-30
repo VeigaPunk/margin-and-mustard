@@ -9,6 +9,7 @@ import { MOD_KEYS } from './model.js';
 import { clamp } from './util.js';
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const has = (t, id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(t, id);
 const num = (x, lo, hi, dflt) => (typeof x === 'number' && Number.isFinite(x) ? clamp(x, lo, hi) : dflt);
 const int = (x, lo, hi, dflt) => Math.round(num(x, lo, hi, dflt));
 const str = (x, max, dflt = '') => (typeof x === 'string' ? x.slice(0, max) : dflt);
@@ -56,13 +57,13 @@ export function validate(d) {
   S.buffs = (Array.isArray(d.buffs) ? d.buffs : []).slice(0, 60)
     .filter((b) => isObj(b) && MOD_KEYS.includes(b.key) && Number.isFinite(b.val) && Number.isFinite(b.left) && b.left !== 0)
     .map((b) => ({ key: b.key, val: clamp(b.val, -10, 10), left: b.left < 0 ? -1 : Math.min(b.left, 3600), label: str(b.label, 60) }));
-  S.resolutions = [...new Set(Array.isArray(d.resolutions) ? d.resolutions : [])].filter((id) => typeof id === 'string' && RESOLUTION_BY_ID[id]);
-  S.draft = [...new Set(Array.isArray(d.draft) ? d.draft : [])].filter((id) => typeof id === 'string' && RESOLUTION_BY_ID[id] && !S.resolutions.includes(id)).slice(0, 3);
-  S.queue = (Array.isArray(d.queue) ? d.queue : []).slice(0, 20).filter((x) => isObj(x) && DILEMMA_BY_ID[x.id] && Number.isFinite(x.at)).map((x) => ({ id: x.id, at: x.at }));
-  S.uses = counts(d.uses, (k) => !!ACTIONS[k], 200);
-  S.used = counts(d.used, (k) => !!ACTIONS[k]);
-  S.seen = counts(d.seen, (k) => !!DILEMMA_BY_ID[k]);
-  S.recent = (Array.isArray(d.recent) ? d.recent : []).filter((x) => typeof x === 'string' && DILEMMA_BY_ID[x]).slice(-6);
+  S.resolutions = [...new Set(Array.isArray(d.resolutions) ? d.resolutions : [])].filter((id) => has(RESOLUTION_BY_ID, id));
+  S.draft = [...new Set(Array.isArray(d.draft) ? d.draft : [])].filter((id) => has(RESOLUTION_BY_ID, id) && !S.resolutions.includes(id)).slice(0, 3);
+  S.queue = (Array.isArray(d.queue) ? d.queue : []).slice(0, 20).filter((x) => isObj(x) && has(DILEMMA_BY_ID, x.id) && Number.isFinite(x.at)).map((x) => ({ id: x.id, at: x.at }));
+  S.uses = counts(d.uses, (k) => has(ACTIONS, k), 200);
+  S.used = counts(d.used, (k) => has(ACTIONS, k));
+  S.seen = counts(d.seen, (k) => has(DILEMMA_BY_ID, k));
+  S.recent = (Array.isArray(d.recent) ? d.recent : []).filter((x) => has(DILEMMA_BY_ID, x)).slice(-6);
   S.dilemmaAt = num(d.dilemmaAt, 0, S.t + 400, S.t + 40);
   S.ambientAt = num(d.ambientAt, 0, S.t + 400, S.t + 40);
   for (const k of ['sold', 'earned', 'dirtySecs', 'inquiryAt']) S[k] = num(d[k], 0, BIG, 0);
@@ -76,7 +77,7 @@ export function validate(d) {
   if (isObj(d.qs)) for (const k in S.qs) S.qs[k] = num(d.qs[k], -BIG, BIG, S.qs[k]);
   S.reports = (Array.isArray(d.reports) ? d.reports : []).filter((r) => isObj(r) && typeof r.grade === 'string' && Number.isFinite(r.q)).slice(-60)
     .map((r) => ({ q: int(r.q, 0, 9999, 0), grade: str(r.grade, 2), adjusted: num(r.adjusted, -BIG, BIG, 0), target: num(r.target, -BIG, BIG, 0), met: r.met === true }));
-  S.hist = (Array.isArray(d.hist) ? d.hist : []).filter((h) => Array.isArray(h) && h.length === 3 && h.every(Number.isFinite)).slice(-HIST_MAX).map((h) => h.slice());
+  S.hist = (Array.isArray(d.hist) ? d.hist : []).filter((h) => Array.isArray(h) && h.length === 3 && h.every(Number.isFinite)).slice(-HIST_MAX).map((h) => h.map((v) => clamp(v, -1e7, 1e7)));
   S.tutorial = [...new Set(Array.isArray(d.tutorial) ? d.tutorial : [])].filter((id) => TUTORIAL.some((t) => t.id === id));
   for (const k of ['recovered', 'debtfree', 'paidup']) if (isObj(d.flags) && d.flags[k] === true) S.flags[k] = true;
   S.log = (Array.isArray(d.log) ? d.log : []).filter((l) => isObj(l) && typeof l.text === 'string').slice(0, 60)
@@ -84,7 +85,7 @@ export function validate(d) {
 
   // Phase must be backed by its data; otherwise repair to something playable.
   S.phase = 'run';
-  if (d.phase === 'dilemma' && typeof d.dilemma === 'string' && DILEMMA_BY_ID[d.dilemma]) {
+  if (d.phase === 'dilemma' && has(DILEMMA_BY_ID, d.dilemma)) {
     S.phase = 'dilemma';
     S.dilemma = d.dilemma;
   } else if (d.phase === 'review' && isObj(d.report)) {

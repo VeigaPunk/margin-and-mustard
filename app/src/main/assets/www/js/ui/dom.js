@@ -32,7 +32,10 @@ export function attr(el, name, value) {
   if (el[key] !== value) { el[key] = value; el.setAttribute(name, value); }
 }
 export const $$ = (n) => Math.floor(n).toLocaleString('en-US');
-export const cash = (n) => (n < 0 && Math.round(n) !== 0 ? '\u2212$' : '$') + $$(Math.abs(n) + 1e-9);
+export const cash = (n) => {
+  const v = Math.floor(Math.abs(n) + 1e-9);
+  return (n < 0 && v > 0 ? '\u2212$' : '$') + v.toLocaleString('en-US');
+};
 export const perSec = (n) => `${n < -0.004 ? '\u2212' : '+'}$${Math.abs(n).toFixed(2)}`;
 // Accounting style: losses in brackets.
 export const acct = (n) => { const v = Math.round(Math.abs(n)).toLocaleString('en-US'); return n < -0.5 ? `(${v})` : v; };

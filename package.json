@@ -1,6 +1,6 @@
 {
   "name": "margin-and-mustard",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Test and tooling manifest only. The game itself has no npm dependencies.",
   "type": "module",

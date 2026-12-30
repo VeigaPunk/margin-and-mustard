@@ -1,12 +1,13 @@
 // Run with: node --test tests/*.test.js   (or: npm test)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newState, step, act, choose, finishReview, adopt, openDilemma, choiceBlocked } from '../app/src/main/assets/www/js/sim/engine.js';
+import { newState, step, act, choose, finishReview, adopt, openDilemma, choiceBlocked, choiceReasons } from '../app/src/main/assets/www/js/sim/engine.js';
 import { rates, cost, blocked, mods, attention, targetRate, MOD_KEYS } from '../app/src/main/assets/www/js/sim/model.js';
-import { applyFx, describeFx, scaleCash } from '../app/src/main/assets/www/js/sim/effects.js';
+import { applyFx, addBuff, describeFx, scaleCash } from '../app/src/main/assets/www/js/sim/effects.js';
 import { validate } from '../app/src/main/assets/www/js/sim/schema.js';
+import { drawScene } from '../app/src/main/assets/www/js/render/scenes.js';
 import { result, conscienceOf } from '../app/src/main/assets/www/js/sim/score.js';
-import { DILEMMAS, DILEMMA_BY_ID } from '../app/src/main/assets/www/js/data/events.js';
+import { DILEMMAS, DILEMMA_BY_ID, AMBIENT } from '../app/src/main/assets/www/js/data/events.js';
 import { RESOLUTIONS } from '../app/src/main/assets/www/js/data/resolutions.js';
 import { ENDINGS } from '../app/src/main/assets/www/js/data/endings.js';
 import { ACHIEVEMENTS } from '../app/src/main/assets/www/js/data/achievements.js';
@@ -163,6 +164,45 @@ test('blocked actions explain themselves and change nothing', () => {
   assert.ok(cost(S, 'line') > 0 && rates(S).profit === rates(S).profit && attention(S).length === 4);
 });
 
+test('capacity orders need room for the whole batch before charging or spending stock', () => {
+  const refuse = (S, id, batch) => {
+    const why = blocked(S, id);
+    assert.ok(why && why.includes(String(batch)), `${id}: ${why}`);
+    const before = clone(S);
+    assert.equal(act(S, id).ok, false);
+    assert.deepEqual(clone(S), before);
+  };
+  const herd = newState();
+  herd.cash = 10000; herd.cattle = 39.2;
+  refuse(herd, 'cattle', 8);
+  assert.match(blocked(herd, 'cattle'), /0 more cattle/);
+  herd.cattle = 32;
+  assert.equal(act(herd, 'cattle').ok, true);
+  assert.equal(herd.cattle, 40);
+
+  const store = newState();
+  store.cash = 10000; store.patties = 119;
+  refuse(store, 'outsource', 16);
+  store.patties = 115;
+  refuse(store, 'rush', 6);
+  store.patties = 105;
+  refuse(store, 'outsource', 16);
+  assert.match(blocked(store, 'outsource'), /15 more patties, not 16/);
+  store.patties = 104;
+  assert.equal(act(store, 'outsource').ok, true);
+  assert.equal(store.patties, 120);
+
+  const line = newState();
+  line.patties = 115; line.cattle = 10; line.feed = 20;
+  refuse(line, 'rush', 6);
+  line.patties = 114;
+  const beforeCattle = line.cattle - 3; const beforeFeed = line.feed - 4;
+  assert.equal(act(line, 'rush').ok, true);
+  assert.equal(line.cattle, beforeCattle);
+  assert.equal(line.feed, beforeFeed);
+  assert.equal(line.patties, 120);
+});
+
 test('repeating an order inside a quarter costs more, and resets at the review', () => {
   const S = newState();
   S.cash = 1e5;
@@ -279,4 +319,84 @@ test('effects cannot push a run into nonsense', () => {
   const S = newState();
   applyFx(S, { trust: -500, scrutiny: 500, board: 500, feed: -9999, cattle: -999, patties: -999, morale: -999, disease: 999, soil: -999 }, 'dilemma');
   assertSane(S);
+});
+
+test('re-buying a timed order adds its duration up to a bounded cap', () => {
+  const S = newState();
+  S.cash = 1e6;
+  assert.equal(act(S, 'promo').ok, true);
+  assert.equal(act(S, 'promo').ok, true);
+  const buff = S.buffs.find((b) => b.label === 'Local promotion');
+  assert.equal(buff.left, 240);
+  for (let i = 0; i < 10; i++) addBuff(S, { key: 'demandAdd', val: 0.25, secs: 120, label: 'Local promotion' });
+  assert.equal(buff.left, 600);
+});
+
+test('resource costs block choices only when stock is missing, and never block every way out', () => {
+  const S = newState();
+  S.patties = 7.9999995;
+  assert.equal(choiceBlocked(S, { patties: -8, trust: -4 }, scaleCash), '');
+  S.patties = 0; S.feed = 0; S.cattle = 0; S.cash = 0; S.arrears = 150;
+  assert.equal(choiceBlocked(S, { feed: -50, trust: 6 }, scaleCash), 'Needs 50 feed');
+  assert.equal(choiceBlocked(S, { cattle: -5, trust: 1 }, scaleCash), 'Needs 5 cattle');
+  for (const d of DILEMMAS) {
+    assert.ok(choiceReasons(S, d.choices, scaleCash).some((w) => !w), `${d.id}: every choice blocked`);
+  }
+  const sup = DILEMMA_BY_ID.supplier;
+  const whys = choiceReasons(S, sup.choices, scaleCash);
+  assert.ok(whys[0] && !whys[1] && whys[2], 'supplier fallback is the vouchers option');
+
+  const coach = AMBIENT.find((a) => a.id === 'coach');
+  assert.equal(coach.p({ patties: 0 }), 0);
+  assert.equal(coach.p({ patties: 6 }), 0.14);
+});
+
+test('prototype property names never pass saved-id validation or engine guards', () => {
+  const raw = JSON.parse(JSON.stringify(newState()));
+  Object.assign(raw, {
+    phase: 'dilemma', dilemma: 'constructor', resolutions: ['constructor', '__proto__'], draft: ['toString'],
+    queue: [{ id: 'constructor', at: 10 }], recent: ['constructor'], seen: { constructor: 3 },
+    uses: { constructor: 2 }, used: { toString: 2 }, hist: [[-1e20, 1e20, 1e9]],
+  });
+  const S = validate(raw);
+  assert.equal(S.phase, 'run');
+  assert.equal(S.dilemma, null);
+  assert.deepEqual(S.resolutions, []);
+  assert.deepEqual(S.draft, []);
+  assert.deepEqual(S.queue, []);
+  assert.deepEqual(S.recent, []);
+  assert.deepEqual(S.seen, {});
+  assert.deepEqual(S.uses, {});
+  assert.deepEqual(S.used, {});
+  assert.deepEqual(S.hist, [[-1e7, 1e7, 1e7]]);
+
+  assert.equal(openDilemma(S, 'constructor'), false);
+  assert.equal(S.phase, 'run');
+  S.phase = 'resolution'; S.draft = ['constructor'];
+  assert.equal(adopt(S, 'constructor'), false);
+  assert.equal(S.phase, 'resolution');
+  S.phase = 'dilemma'; S.dilemma = 'constructor';
+  assert.equal(choose(S, 0), null);
+});
+
+test('the boardroom chart draws a bounded number of finite grid lines for extreme history', () => {
+  let labels = 0;
+  const ctx = new Proxy({}, {
+    get(t, k) {
+      if (k in t) return t[k];
+      return (t[k] = (...args) => {
+        if (k === 'fillText' && /^\u2212?\$/.test(String(args[0]))) labels++;
+        for (const a of args) if (typeof a === 'number') assert.ok(Number.isFinite(a), `${String(k)} got ${a}`);
+      });
+    },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+  const cv = { width: 600, height: 270, getContext: () => ctx };
+  for (const hist of [[[-1e20, 1e20, 0], [-1e9, 1e9, 0]], [[0, 0, 0]]]) {
+    labels = 0;
+    const S = newState();
+    S.hist = hist;
+    drawScene(cv, 3, S, rates(S), 0, 0, true);
+    assert.ok(labels > 0 && labels <= 16, `drew ${labels} grid labels`);
+  }
 });

@@ -18,7 +18,7 @@ export function addBuff(S, b) {
   const old = S.buffs.find((x) => x.label === b.label && x.key === b.key);
   if (old && secs > 0) {
     old.val = b.val;
-    old.left = Math.max(old.left, secs);
+    old.left = Math.min(600, old.left + secs);
   } else {
     S.buffs.push({ key: b.key, val: b.val, left: secs > 0 ? secs : -1, label: b.label });
   }

@@ -148,9 +148,9 @@ export function blocked(S, id, m = mods(S)) {
   if (POLICIES[id]) return '';
   if (UPGRADES[id] && S.up[id] >= UPGRADE_MAX) return 'Fully expanded. There is no more of it to buy.';
   if (id === 'rush' && (S.cattle < 3 || S.feed < 4)) return 'A rushed batch needs 3 cattle and 4 feed.';
-  if (id === 'rush' && S.patties >= storeCap(S)) return 'Storage is full. Sell something first.';
-  if (id === 'outsource' && S.patties >= storeCap(S)) return 'Storage is full. Sell something first.';
-  if (id === 'cattle' && S.cattle >= herdCap(S) - 0.5) return 'The pasture is full. Build more of it, or eat faster.';
+  if (id === 'rush' && S.patties + 6 > storeCap(S) + 1e-6) return `Storage has room for ${Math.max(0, Math.floor(storeCap(S) - S.patties))} more patties, not 6. Sell something first.`;
+  if (id === 'outsource' && S.patties + 16 > storeCap(S) + 1e-6) return `Storage has room for ${Math.max(0, Math.floor(storeCap(S) - S.patties))} more patties, not 16.`;
+  if (id === 'cattle' && S.cattle + 8 > herdCap(S) + 1e-6) return `The pasture has room for ${Math.max(0, Math.floor(herdCap(S) - S.cattle))} more cattle, not 8. Build more of it, or eat faster.`;
   if (id === 'sell' && S.cattle < 6) return 'You need at least 6 cattle to sell 6 cattle.';
   if (id === 'sow' && S.feed >= CAPS.feed && S.soil >= 100) return 'The fields and the silo are both full.';
   if (id === 'feast' && S.patties < 20) return 'A free lunch needs 20 patties in stock.';
