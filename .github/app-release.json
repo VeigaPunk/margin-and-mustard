@@ -1,0 +1,19 @@
+{
+  "tag": "v1.0.1",
+  "title": "Margin & Mustard 1.0.1",
+  "notes": "Installs over 1.0.0 and keeps your company, records and settings.\n\n## What is new\n\n- Buying a timed order again adds its full time to the running one, up to 10 minutes.\n- Cattle and patties are only sold when the whole batch fits, and the game tells you how much room is free.\n- Dilemma choices need the feed, patties or cattle they cost, and there is always a way out.\n- Records keep the score, quarters, valuation and conscience of the same company together.\n- **Clear protected land** and **Cut pay & portions** say on the card what they cost in soil and trust.\n- Back keeps your pause, and **Back to work** resumes the game.\n- A damaged save, record or chart value can no longer freeze or block the game; the last good copy is used.\n- Less battery use while paused, and the screen may turn off on the title screen.\n- Reduced motion stops the belt and the presses. Screen readers and keyboards stay inside the open sheet and hear the ticker's news.\n\n## iPhone\n\n- Opening Control Center no longer pauses your company, and the game's music waits while your own music plays.\n- The text follows the system's text size.\n- Dilemmas and reviews have a **Menu** button, so you can reach settings or save and leave without deciding first.\n\n`margin-and-mustard-1.0.1.ipa` is the iPhone and iPad version, for iOS 16.0 or later. Install it with SideStore, AltStore or Sideloadly, which sign it with your own Apple ID; with a free Apple ID it has to be refreshed every 7 days. It was tested on the iPhone simulator, not yet on a real iPhone.\n\nSHA-256:\n- `margin-and-mustard-1.0.1.apk`: `02405e620abe3facd95b0bc5351aedb39eace6c3b6d489fde23c804fceb677c3`\n- `margin-and-mustard-1.0.1.ipa`: `a9bace1bc7ad7258c9887ef153536678fef443b29af57070d1c9863d59e81cdf`\n",
+  "files": [
+    {
+      "name": "margin-and-mustard-1.0.1.apk",
+      "branch": "downloads",
+      "path": "margin-and-mustard.apk",
+      "sha256": "02405e620abe3facd95b0bc5351aedb39eace6c3b6d489fde23c804fceb677c3"
+    }
+  ],
+  "ipa": {
+    "run": 52816867275,
+    "artifact": "margin-and-mustard-ipa",
+    "name": "margin-and-mustard-1.0.1.ipa",
+    "sha256": "a9bace1bc7ad7258c9887ef153536678fef443b29af57070d1c9863d59e81cdf"
+  }
+}
